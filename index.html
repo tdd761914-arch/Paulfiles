@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Paulfiles — архив и разбор</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#catalog">К каталогу</a>
+  <header class="cover">
+    <div class="wrap">
+      <nav aria-label="Разделы"><a class="brand" href="/">Paulfiles</a><a href="#findings">Разбор</a><a href="#timeline">Хронология</a><a href="#catalog">Каталог</a></nav>
+      <div class="cover-body">
+        <div><p class="edition">Приватный читальный зал</p><h1>Дело в<br>документах</h1><p class="lede">Что французское досье говорит о Telegram и где в нём действительно появляется TON.</p></div>
+        <dl class="ledger"><div><dt>Архивы</dt><dd id="archive-count">16</dd></div><div><dt>Документы</dt><dd id="doc-count">107</dd></div><div><dt>Страницы</dt><dd id="page-count">1 014</dd></div><div><dt>Прямо о TON</dt><dd id="ton-count">13</dd></div></dl>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="findings"><h2>Что установлено по документам</h2><div id="analysis"></div></section>
+    <section id="timeline"><h2>Хронология</h2><ol id="events"></ol></section>
+    <section id="catalog"><h2>Реестр документов</h2>
+      <p>Откройте карточку для саммари, постраничных сканов, текста и исходного PDF.</p>
+      <form id="filters">
+        <label>Поиск <input id="query" type="search" placeholder="Например: D00665, Fragment"></label>
+        <label>Связь с TON <select id="ton-filter"><option value="">Все</option><option value="E">Прямая</option><option value="C">Контекст</option><option value="N">Не найдена</option></select></label>
+        <label>Связь с Telegram <select id="tg-filter"><option value="">Все</option><option value="D">По существу</option><option value="P">Процессуальная</option></select></label>
+        <label>Комплект <select id="bundle"><option value="">Все архивы</option></select></label>
+      </form>
+      <p id="status" role="status">Загружаем реестр…</p>
+      <div id="entries"></div>
+    </section>
+    <section id="sources"><h2>Как читалось досье</h2><p>Номера страниц относятся к PDF, начиная с 1. Оценка привязана к содержанию конкретного файла, поэтому переводы и копии имеют собственные карточки, но не дают новых независимых подтверждений. Слой текста местами искажён OCR: сопоставляйте его со сканом. Хеш идентифицирует полученную копию, подлинность и полнота судебного дела не проверялись.</p><ul id="external"></ul></section>
+  </main>
+  <dialog id="reader" aria-labelledby="reader-title">
+    <header class="reader-top"><h2 id="reader-title"></h2><button id="close" type="button" aria-label="Закрыть">×</button></header>
+    <div class="modes" aria-label="Режим просмотра">
+      <button type="button" data-mode="summary">Саммари</button><button type="button" data-mode="scan">Скан</button><button type="button" data-mode="text">Текст</button><button type="button" data-mode="raw">Raw mode</button>
+    </div>
+    <div id="pagination"><button type="button" id="prev" aria-label="Предыдущая страница">←</button><label>Страница <input type="number" id="page" min="1" value="1"> <span id="max-page"></span></label><button type="button" id="next" aria-label="Следующая страница">→</button></div>
+    <div id="reader-body" tabindex="0"></div>
+  </dialog>
+  <footer class="wrap">Paulfiles · локальный просмотр первоисточников</footer>
+</body>
+</html>
