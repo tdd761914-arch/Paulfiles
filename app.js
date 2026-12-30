@@ -24,9 +24,9 @@ let scanUrl;
 const reader = get("reader");
 const body = get("reader-body");
 
-function forgejoLink(doc, page) {
+function forgejoLink(doc, page, label) {
   const isPdf = page !== undefined;
-  const link = element("a", isPdf ? `PDF в Forgejo · с. ${page}` : "Оригинал в Forgejo");
+  const link = element("a", label ?? (isPdf ? `PDF в Forgejo · с. ${page}` : "Оригинал в Forgejo"));
   const route = isPdf ? "raw" : "src";
   link.href = `${forgejoRepo}/${route}/commit/${doc.forgejo.commit}/${doc.forgejo.path}` +
     (isPdf ? `#page=${page}` : "");
@@ -38,9 +38,17 @@ function forgejoLink(doc, page) {
 function refs(items) {
   const list = element("div", undefined, "refs");
   for (const [id, page] of items) {
+    const doc = docs.get(id);
     const link = element("a", `${id} · с. ${page}`);
-    link.href = `#${id}/${page}/${publicEdition || docs.get(id)?.supplement ? "summary" : "scan"}`;
-    list.append(link);
+    link.href = `#${id}/${page}/${publicEdition || doc?.supplement ? "summary" : "scan"}`;
+    const citation = element("span", undefined, "citation");
+    citation.append(link);
+    if (doc?.forgejo) {
+      const original = forgejoLink(doc, page, "PDF");
+      original.setAttribute("aria-label", `Оригинал ${id}, с. ${page}, на Forgejo`);
+      citation.append(original);
+    }
+    list.append(citation);
   }
   return list;
 }
