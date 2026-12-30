@@ -1,2 +1,5 @@
 __pycache__/
 .local-ocr/
+dist/
+.vercel
+.env*

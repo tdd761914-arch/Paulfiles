@@ -1,0 +1,5 @@
+.git/
+.env*
+.local-ocr/
+__pycache__/
+dist/

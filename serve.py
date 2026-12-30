@@ -20,6 +20,7 @@ ASSETS = {
     "/manifest.json": ("manifest.json", "application/json"),
     "/catalog.tsv": ("catalog.tsv", "text/plain"),
     "/analysis.json": ("analysis.json", "application/json"),
+    "/supplement.json": ("supplement.json", "application/json"),
 }
 
 

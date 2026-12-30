@@ -7,6 +7,7 @@ const element = (tag, text, className) => {
 };
 const tonLabels = { E: "TON: прямо", C: "TON: контекст", N: "TON: не найден" };
 const tgLabels = { D: "Telegram: по существу", P: "Telegram: процессуально", N: "Telegram: не найден" };
+const publicEdition = document.documentElement.hasAttribute("data-public");
 const archiveLabel = (name) => name.split("_2026_").at(-1).replace(".tar", "");
 const normalized = (text) => text.toLowerCase().replaceAll("ё", "е").normalize("NFD").replace(/\p{M}/gu, "");
 const fetchFile = async (path) => {
@@ -26,7 +27,7 @@ function refs(items) {
   const list = element("div", undefined, "refs");
   for (const [id, page] of items) {
     const link = element("a", `${id} · с. ${page}`);
-    link.href = `#${id}/${page}/scan`;
+    link.href = `#${id}/${page}/${publicEdition || docs.get(id)?.supplement ? "summary" : "scan"}`;
     list.append(link);
   }
   return list;
@@ -67,7 +68,7 @@ async function renderReader() {
     URL.revokeObjectURL(scanUrl);
     scanUrl = undefined;
   }
-  const match = /^#([A-Za-z]+\d{5})\/(\d+)\/(summary|scan|text|raw)$/.exec(location.hash);
+  const match = /^#([A-Za-z][A-Za-z0-9-]*)\/(\d+)\/(summary|scan|text|raw)$/.exec(location.hash);
   const doc = match && docs.get(match[1]);
   if (!doc) {
     if (reader.open) reader.close();
@@ -80,7 +81,7 @@ async function renderReader() {
   for (const button of reader.querySelectorAll("[data-mode]")) {
     button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
   }
-  get("pagination").hidden = mode === "summary";
+  get("pagination").hidden = mode === "summary" || publicEdition || doc.supplement;
   get("page").max = doc.pages;
   get("page").value = page;
   get("max-page").textContent = `из ${doc.pages}`;
@@ -91,6 +92,14 @@ async function renderReader() {
   body.scrollTop = 0;
   if (mode === "summary") {
     body.append(element("p", doc.summary), element("p", `${tgLabels[doc.telegram]} · ${tonLabels[doc.ton]} · ${doc.pages} стр.`));
+    if (page > 1) body.append(element("p", `Страница по ссылке: ${page}.`));
+    return;
+  }
+  if (publicEdition || doc.supplement) {
+    body.append(element("p", doc.supplement
+      ? "Для этого материала доступны саммари и ссылки на страницы в разборе."
+      : "Оригинал, скан и полный текст доступны в локальном читальном зале из исходных TAR."));
+    if (mode === "raw") body.append(element("pre", `${doc.id} · ${doc.pages} стр.\n${doc.supplement ? "Дополнение Forgejo" : `Комплект: ${archiveLabel(doc.archive)}`}`));
     return;
   }
   if (mode === "raw") {
@@ -133,7 +142,7 @@ async function renderReader() {
 
 get("close").addEventListener("click", () => reader.close());
 reader.addEventListener("close", () => {
-  if (/^#[A-Za-z]+\d{5}\//.test(location.hash)) history.replaceState(null, "", `${location.pathname}${location.search}#catalog`);
+  if (/^#[A-Za-z][A-Za-z0-9-]*\/\d+\//.test(location.hash)) history.replaceState(null, "", `${location.pathname}${location.search}${state.doc.supplement ? "#supplement" : "#catalog"}`);
   request?.abort();
   if (scanUrl) URL.revokeObjectURL(scanUrl);
   scanUrl = undefined;
@@ -152,33 +161,50 @@ get("filters").addEventListener("input", renderList);
 get("filters").addEventListener("submit", (event) => event.preventDefault());
 window.addEventListener("hashchange", renderReader);
 
+function appendFinding(target, finding) {
+  const article = element("article", undefined, "finding");
+  const note = element("div");
+  for (const paragraph of finding.body) note.append(element("p", paragraph));
+  note.append(refs(finding.refs));
+  article.append(element("h3", finding.title), note);
+  target.append(article);
+}
+
 async function init() {
-  const [manifest, catalog, analysis] = await Promise.all([
+  const [manifest, catalog, analysis, supplement] = await Promise.all([
     fetchFile("manifest.json").then((response) => response.json()),
     fetchFile("catalog.tsv").then((response) => response.text()),
     fetchFile("analysis.json").then((response) => response.json()),
+    fetchFile("supplement.json").then((response) => response.json()),
   ]);
+  if (publicEdition) {
+    get("edition").textContent = "Публичное исследовательское досье";
+    get("catalog-description").textContent = "Веб-версия: саммари, связи и ссылки на страницы. Сканы и полный текст доступны в локальном читальном зале.";
+    get("footer").textContent = "Paulfiles · публичная версия";
+  }
   for (const line of catalog.split("\n")) {
     if (!line || line.startsWith("#")) continue;
     const [id, telegram, ton, title, summary] = line.split("|");
     const info = manifest[id];
-    docs.set(id, { id, telegram, ton, title, summary, ...info, search: normalized(`${id} ${title} ${summary} ${info.member}`) });
+    docs.set(id, { id, telegram, ton, title, summary, ...info, search: normalized(`${id} ${title} ${summary} ${info.member ?? ""}`) });
   }
   const counts = [...docs.values()];
   const archives = [...new Set(counts.map((doc) => doc.archive))].sort((a, b) => archiveLabel(a).localeCompare(archiveLabel(b), undefined, { numeric: true }));
   get("archive-count").textContent = archives.length;
-  get("doc-count").textContent = docs.size;
+  get("doc-count").textContent = counts.length;
   get("page-count").textContent = counts.reduce((sum, doc) => sum + doc.pages, 0).toLocaleString("ru");
   get("ton-count").textContent = counts.filter((doc) => doc.ton === "E").length;
   for (const name of archives) get("bundle").append(new Option(archiveLabel(name), name));
-  for (const finding of analysis.findings) {
-    const article = element("article", undefined, "finding");
-    const note = element("div");
-    for (const paragraph of finding.body) note.append(element("p", paragraph));
-    note.append(refs(finding.refs));
-    article.append(element("h3", finding.title), note);
-    get("analysis").append(article);
+  for (const file of supplement.documents) {
+    docs.set(file.id, { ...file, supplement: true, archive: "Forgejo", search: normalized(`${file.id} ${file.title} ${file.summary}`) });
   }
+  get("bundle").append(new Option("Forgejo: разобранные", "Forgejo"));
+  get("supplement-coverage").textContent = supplement.coverage;
+  for (const [folder, count] of supplement.inventory) {
+    get("supplement-inventory").append(element("li", `${folder}: ${count}`));
+  }
+  for (const finding of analysis.findings) appendFinding(get("analysis"), finding);
+  for (const finding of supplement.findings) appendFinding(get("supplement-findings"), finding);
   for (const [date, title, citations] of analysis.timeline) {
     const item = element("li");
     const detail = element("div", title);
