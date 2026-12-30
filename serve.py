@@ -21,6 +21,7 @@ ASSETS = {
     "/catalog.tsv": ("catalog.tsv", "text/plain"),
     "/analysis.json": ("analysis.json", "application/json"),
     "/supplement.json": ("supplement.json", "application/json"),
+    "/forgejo.json": ("forgejo.json", "application/json"),
 }
 
 

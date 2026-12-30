@@ -7,7 +7,7 @@ const output = (name) => new URL(name, dist);
 
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist);
-for (const file of ["app.js", "style.css", "catalog.tsv", "analysis.json", "supplement.json"]) {
+for (const file of ["app.js", "style.css", "catalog.tsv", "analysis.json", "supplement.json", "forgejo.json"]) {
   await cp(source(file), output(file));
 }
 

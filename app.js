@@ -7,6 +7,7 @@ const element = (tag, text, className) => {
 };
 const tonLabels = { E: "TON: прямо", C: "TON: контекст", N: "TON: не найден" };
 const tgLabels = { D: "Telegram: по существу", P: "Telegram: процессуально", N: "Telegram: не найден" };
+const forgejoRepo = "https://git-public.rldv1.dev/rldv1/paul";
 const publicEdition = document.documentElement.hasAttribute("data-public");
 const archiveLabel = (name) => name.split("_2026_").at(-1).replace(".tar", "");
 const normalized = (text) => text.toLowerCase().replaceAll("ё", "е").normalize("NFD").replace(/\p{M}/gu, "");
@@ -22,6 +23,17 @@ let request;
 let scanUrl;
 const reader = get("reader");
 const body = get("reader-body");
+
+function forgejoLink(doc, page) {
+  const isPdf = page !== undefined;
+  const link = element("a", isPdf ? `PDF в Forgejo · с. ${page}` : "Оригинал в Forgejo");
+  const route = isPdf ? "raw" : "src";
+  link.href = `${forgejoRepo}/${route}/commit/${doc.forgejo.commit}/${doc.forgejo.path}` +
+    (isPdf ? `#page=${page}` : "");
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
 
 function refs(items) {
   const list = element("div", undefined, "refs");
@@ -49,6 +61,7 @@ function renderList() {
     const link = element("a", doc.title, "entry-title");
     link.href = `#${doc.id}/1/summary`;
     lead.append(link, element("p", doc.summary));
+    if (doc.forgejo) lead.append(forgejoLink(doc));
     row.append(element("span", doc.id, "code"), lead,
       element("span", tonLabels[doc.ton], `badge${doc.ton === "E" ? " direct" : ""}`));
     entries.append(row);
@@ -93,11 +106,21 @@ async function renderReader() {
   if (mode === "summary") {
     body.append(element("p", doc.summary), element("p", `${tgLabels[doc.telegram]} · ${tonLabels[doc.ton]} · ${doc.pages} стр.`));
     if (page > 1) body.append(element("p", `Страница по ссылке: ${page}.`));
+    if (doc.forgejo) {
+      const actions = element("div", undefined, "raw-actions");
+      actions.append(forgejoLink(doc), forgejoLink(doc, page));
+      body.append(actions);
+    }
     return;
   }
   if (publicEdition || doc.supplement) {
+    if (doc.forgejo) {
+      const actions = element("div", undefined, "raw-actions");
+      actions.append(forgejoLink(doc), forgejoLink(doc, page));
+      body.append(actions);
+    }
     body.append(element("p", doc.supplement
-      ? "Для этого материала доступны саммари и ссылки на страницы в разборе."
+      ? "Полный документ доступен по ссылке на первоисточник."
       : "Оригинал, скан и полный текст доступны в локальном читальном зале из исходных TAR."));
     if (mode === "raw") body.append(element("pre", `${doc.id} · ${doc.pages} стр.\n${doc.supplement ? "Дополнение Forgejo" : `Комплект: ${archiveLabel(doc.archive)}`}`));
     return;
@@ -115,6 +138,7 @@ async function renderReader() {
     raw.href = `/source/${doc.id}/text/${page}`;
     raw.download = `${doc.id}-${page}.txt`;
     actions.append(original, download, raw);
+    if (doc.forgejo) actions.append(forgejoLink(doc));
     body.append(actions, element("pre", `Архив: ${doc.archive}\nФайл: ${doc.member}\nСтраниц: ${doc.pages}\nSHA-256: ${doc.sha256}`));
     return;
   }
@@ -171,15 +195,16 @@ function appendFinding(target, finding) {
 }
 
 async function init() {
-  const [manifest, catalog, analysis, supplement] = await Promise.all([
+  const [manifest, catalog, analysis, supplement, forgejo] = await Promise.all([
     fetchFile("manifest.json").then((response) => response.json()),
     fetchFile("catalog.tsv").then((response) => response.text()),
     fetchFile("analysis.json").then((response) => response.json()),
     fetchFile("supplement.json").then((response) => response.json()),
+    fetchFile("forgejo.json").then((response) => response.json()),
   ]);
   if (publicEdition) {
     get("edition").textContent = "Публичное исследовательское досье";
-    get("catalog-description").textContent = "Веб-версия: саммари, связи и ссылки на страницы. Сканы и полный текст доступны в локальном читальном зале.";
+    get("catalog-description").textContent = "Саммари, ссылки на страницы и оригиналы на Forgejo. Локальный читальный зал открывает сканы и текст из исходных TAR.";
     get("footer").textContent = "Paulfiles · публичная версия";
   }
   for (const line of catalog.split("\n")) {
@@ -197,6 +222,9 @@ async function init() {
   for (const name of archives) get("bundle").append(new Option(archiveLabel(name), name));
   for (const file of supplement.documents) {
     docs.set(file.id, { ...file, supplement: true, archive: "Forgejo", search: normalized(`${file.id} ${file.title} ${file.summary}`) });
+  }
+  for (const [id, path] of Object.entries(forgejo.documents)) {
+    docs.get(id).forgejo = { commit: forgejo.commit, path: path.split("/").map(encodeURIComponent).join("/") };
   }
   get("bundle").append(new Option("Forgejo: разобранные", "Forgejo"));
   get("supplement-coverage").textContent = supplement.coverage;
