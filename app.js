@@ -118,10 +118,11 @@ async function renderReader() {
       const actions = element("div", undefined, "raw-actions");
       actions.append(forgejoLink(doc), forgejoLink(doc, page));
       body.append(actions);
+      if (mode === "scan") body.append(element("p", "Откройте PDF в Forgejo, чтобы посмотреть скан страницы."));
+      if (mode === "text") body.append(element("p", "Отдельной текстовой копии на сайте нет. Документ можно прочитать в PDF на Forgejo."));
+    } else {
+      body.append(element("p", "Для этого документа в веб-версии доступно саммари. Ссылка на оригинал не добавлена."));
     }
-    body.append(element("p", doc.supplement
-      ? "Полный документ доступен по ссылке на первоисточник."
-      : "Оригинал, скан и полный текст доступны в локальном читальном зале из исходных TAR."));
     if (mode === "raw") body.append(element("pre", `${doc.id} · ${doc.pages} стр.\n${doc.supplement ? "Дополнение Forgejo" : `Комплект: ${archiveLabel(doc.archive)}`}`));
     return;
   }
